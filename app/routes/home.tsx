@@ -22,6 +22,45 @@ import {
 
 export default function Home() {
   const [input, setInput] = useState("");
+  const [messages, setMessages] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleSubmit = async () => {
+    if (!input.trim() || isLoading) return;
+
+    const userMessage = { role: "user" as const, content: input };
+    const newMessages = [...messages, userMessage];
+
+    setMessages(newMessages);
+    setInput("");
+    setIsLoading(true);
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: newMessages }),
+      });
+
+      if (!response.ok) throw new Error("Failed to send message");
+
+      const data = await response.json();
+      setMessages((prev) => [...prev, { role: "assistant", content: data.content }]);
+    } catch (error) {
+      console.error(error);
+      // Optional: Show error toast or message
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      if (e.nativeEvent.isComposing) return;
+      e.preventDefault();
+      handleSubmit();
+    }
+  };
 
   const chatHistory = [
     { title: "React Router v7 Setup", date: "Today" },
@@ -38,6 +77,7 @@ export default function Home() {
           <Button
             variant="ghost"
             className="w-full justify-start gap-2 h-10 px-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            onClick={() => setMessages([])} // Clear chat on new chat
           >
             <div className="flex items-center justify-between w-full">
               <span className="flex items-center gap-2 font-medium">
@@ -52,6 +92,7 @@ export default function Home() {
         </div>
 
         <div className="flex-1 overflow-y-auto px-3 py-2 scrollbar-hide">
+          {/* Static history for now */}
           <div className="space-y-4">
             <div>
               <h3 className="px-2 text-xs font-medium text-muted-foreground mb-2">Today</h3>
@@ -165,21 +206,62 @@ export default function Home() {
 
         {/* Chat Area - Empty State / Messages */}
         <div className="flex-1 overflow-y-auto w-full max-w-3xl mx-auto px-4 pb-32 pt-10 scroll-smooth">
-          {/* If empty chat, show centered logo */}
-          <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-center space-y-6">
-            <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
-              <HugeiconsIcon icon={AiChat02Icon} size={24} className="text-primary" />
-            </div>
-            <h2 className="text-2xl font-semibold">What can I help with?</h2>
+          {messages.length === 0 ? (
+            /* Empty State */
+            <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-center space-y-6">
+              <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
+                <HugeiconsIcon icon={AiChat02Icon} size={24} className="text-primary" />
+              </div>
+              <h2 className="text-2xl font-semibold">What can I help with?</h2>
 
-            <div className="flex flex-wrap justify-center gap-2 max-w-2xl mt-8">
-              {["Create a workout plan", "Explain quantum computing", "Plan a trip to Japan", "Debug Javascript Code"].map((suggestion) => (
-                <Button key={suggestion} variant="outline" className="h-auto py-2 px-4 rounded-full text-muted-foreground hover:text-foreground border-muted-foreground/20 hover:border-foreground/20 bg-transparent text-sm font-normal">
-                  {suggestion}
-                </Button>
-              ))}
+              <div className="flex flex-wrap justify-center gap-2 max-w-2xl mt-8">
+                {["Create a workout plan", "Explain quantum computing", "Plan a trip to Japan", "Debug Javascript Code"].map((suggestion) => (
+                  <Button
+                    key={suggestion}
+                    variant="outline"
+                    className="h-auto py-2 px-4 rounded-full text-muted-foreground hover:text-foreground border-muted-foreground/20 hover:border-foreground/20 bg-transparent text-sm font-normal"
+                    onClick={() => {
+                      setInput(suggestion);
+                      // Optional: auto-submit
+                    }}
+                  >
+                    {suggestion}
+                  </Button>
+                ))}
+              </div>
             </div>
-          </div>
+          ) : (
+            /* Message List */
+            <div className="space-y-6 py-4">
+              {messages.map((msg, idx) => (
+                <div key={idx} className={`flex gap-4 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  {msg.role === 'assistant' && (
+                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-1">
+                      <HugeiconsIcon icon={AiChat02Icon} size={18} className="text-primary" />
+                    </div>
+                  )}
+                  <div className={`rounded-2xl px-4 py-2 max-w-[80%] ${msg.role === 'user'
+                    ? 'bg-secondary text-secondary-foreground rounded-tr-sm'
+                    : 'text-foreground'
+                    }`}>
+                    <div className="whitespace-pre-wrap">{msg.content}</div>
+                  </div>
+                </div>
+              ))}
+              {isLoading && (
+                <div className="flex gap-4 justify-start">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-1">
+                    <HugeiconsIcon icon={AiChat02Icon} size={18} className="text-primary" />
+                  </div>
+                  <div className="flex items-center gap-1 mt-3">
+                    <span className="w-2 h-2 bg-muted-foreground/40 rounded-full animate-bounce [animation-delay:-0.3s]"></span>
+                    <span className="w-2 h-2 bg-muted-foreground/40 rounded-full animate-bounce [animation-delay:-0.15s]"></span>
+                    <span className="w-2 h-2 bg-muted-foreground/40 rounded-full animate-bounce"></span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Input Area */}
@@ -188,6 +270,7 @@ export default function Home() {
             <Textarea
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
               placeholder="Message ChatGPT"
               className="min-h-[44px] max-h-[200px] border-0 focus-visible:ring-0 resize-none bg-transparent py-3 px-3 shadow-none text-base"
               rows={1}
@@ -209,7 +292,12 @@ export default function Home() {
                     <HugeiconsIcon icon={Mic01Icon} size={20} />
                   </Button>
                 ) : (
-                  <Button size="icon" className="h-8 w-8 rounded-full bg-primary text-primary-foreground hover:bg-primary/90">
+                  <Button
+                    size="icon"
+                    className="h-8 w-8 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-all"
+                    onClick={handleSubmit}
+                    disabled={isLoading}
+                  >
                     <HugeiconsIcon icon={ArrowUp01Icon} size={16} />
                   </Button>
                 )}

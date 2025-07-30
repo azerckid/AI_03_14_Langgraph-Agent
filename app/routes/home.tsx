@@ -31,8 +31,12 @@ export default function Home() {
     const userMessage = { role: "user" as const, content: input };
     const newMessages = [...messages, userMessage];
 
-    // Optimistically add empty assistant message
-    setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
+    // Optimistically update messages with user input and empty assistant message
+    setMessages((prev) => [
+      ...prev,
+      userMessage,
+      { role: "assistant", content: "" }
+    ]);
     setInput("");
     setIsLoading(true);
 

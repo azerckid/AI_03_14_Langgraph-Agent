@@ -27,17 +27,49 @@ export async function action({ request }: ActionFunctionArgs) {
         return new Response("Invalid JSON body", { status: 400 });
     }
 
-    const response = await graph.invoke({ messages: inputMessages });
+    // Use Server-Sent Events (SSE) for streaming response
+    const stream = new ReadableStream({
+        async start(controller) {
+            const encoder = new TextEncoder();
 
-    // The 'response' from graph.invoke contains the final state.
-    // We want to return the last message (the AI's response).
-    const messages = response.messages;
-    const lastMessage = messages[messages.length - 1];
+            try {
+                // Stream events from the graph
+                // We focus on 'on_chat_model_stream' events to get tokens as they are generated
+                const eventStream = await graph.streamEvents(
+                    { messages: inputMessages },
+                    { version: "v2" }
+                );
 
-    return new Response(JSON.stringify({
-        role: "assistant",
-        content: lastMessage.content
-    }), {
-        headers: { "Content-Type": "application/json" },
+                for await (const { event, data } of eventStream) {
+                    // Filter for chat model streaming events
+                    if (event === "on_chat_model_stream") {
+                        const token = data.chunk?.content;
+                        if (token) {
+                            // Send token as a server-sent event
+                            // Format: data: <token>\n\n
+                            // We use JSON to safely encapsulate newlines etc across the stream if needed, 
+                            // but simpler text stream is often fine. Let's use JSON for safety.
+                            const payload = JSON.stringify({ content: token });
+                            controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+                        }
+                    }
+                }
+
+                // Signal end of stream
+                controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+                controller.close();
+            } catch (error) {
+                console.error("Streaming error:", error);
+                controller.error(error);
+            }
+        },
+    });
+
+    return new Response(stream, {
+        headers: {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+        },
     });
 }

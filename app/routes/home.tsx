@@ -31,7 +31,8 @@ export default function Home() {
     const userMessage = { role: "user" as const, content: input };
     const newMessages = [...messages, userMessage];
 
-    setMessages(newMessages);
+    // Optimistically add empty assistant message
+    setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
     setInput("");
     setIsLoading(true);
 
@@ -43,9 +44,47 @@ export default function Home() {
       });
 
       if (!response.ok) throw new Error("Failed to send message");
+      if (!response.body) throw new Error("No response body");
 
-      const data = await response.json();
-      setMessages((prev) => [...prev, { role: "assistant", content: data.content }]);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let assistantMessage = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+
+        // Split by double newline to handle multiple data packets in one chunk (SSE standard)
+        const lines = chunk.split("\n\n");
+
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            const dataStr = line.replace("data: ", "").trim();
+            if (dataStr === "[DONE]") break;
+
+            try {
+              const data = JSON.parse(dataStr);
+              if (data.content) {
+                assistantMessage += data.content;
+
+                // Update the last message (assistant's) with accumulated content
+                setMessages((prev) => {
+                  const updated = [...prev];
+                  updated[updated.length - 1] = {
+                    role: "assistant",
+                    content: assistantMessage
+                  };
+                  return updated;
+                });
+              }
+            } catch (e) {
+              console.error("Error parsing SSE JSON", e);
+            }
+          }
+        }
+      }
     } catch (error) {
       console.error(error);
       // Optional: Show error toast or message

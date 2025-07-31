@@ -43,7 +43,8 @@ export async function action({ request }: ActionFunctionArgs) {
                     { messages: [lastMessage] },
                     {
                         version: "v2",
-                        configurable: { thread_id: "1" } // 테스트를 위해 우선 고정된 thread_id 사용
+                        configurable: { thread_id: "1" }, // 테스트를 위해 우선 고정된 thread_id 사용
+                        recursionLimit: 50
                     }
                 );
 

@@ -1,5 +1,6 @@
 import { ChatOpenAI } from "@langchain/openai";
-import { StateGraph, START, END, MessagesAnnotation, MemorySaver } from "@langchain/langgraph";
+import { StateGraph, START, END, MessagesAnnotation } from "@langchain/langgraph";
+import { SqliteSaver } from "@langchain/langgraph-checkpoint-sqlite";
 import { ToolNode } from "@langchain/langgraph/prebuilt";
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
@@ -69,10 +70,11 @@ const workflow = new StateGraph(MessagesAnnotation)
     // 도구 실행 결과를 가지고 다시 챗봇에게 돌아가 최종 답변 생성
     .addEdge("tools", "chatbot");
 
-// 6. Memory & Compile
-// MemorySaver를 사용하여 대화의 상태를 메모리에 저장합니다.
-const checkpointer = new MemorySaver();
+// 6. Persistence & Compile
+// SqliteSaver를 사용하여 대화의 상태를 SQLite 파일에 영구 저장합니다.
+const checkpointer = SqliteSaver.fromConnString("checkpoint.db");
 
 export const graph = workflow.compile({ checkpointer });
+
 
 

@@ -34,11 +34,19 @@ export async function action({ request }: ActionFunctionArgs) {
 
             try {
                 // Stream events from the graph
-                // We focus on 'on_chat_model_stream' events to get tokens as they are generated
+                // thread_id를 전달하여 서버 측 메모리 기능을 활성화합니다.
+                // 클라이언트가 전체 대화 내역을 보내더라도, 서버 메모리를 사용하므로 
+                // 마지막 메시지만 전달하여 대화 맥락 중복을 방지합니다.
+                const lastMessage = inputMessages[inputMessages.length - 1];
+
                 const eventStream = await graph.streamEvents(
-                    { messages: inputMessages },
-                    { version: "v2" }
+                    { messages: [lastMessage] },
+                    {
+                        version: "v2",
+                        configurable: { thread_id: "1" } // 테스트를 위해 우선 고정된 thread_id 사용
+                    }
                 );
+
 
                 for await (const { event, data } of eventStream) {
                     // Filter for chat model streaming events

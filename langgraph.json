@@ -1,0 +1,8 @@
+{
+    "node_version": "20",
+    "dockerfile_lines": [],
+    "env": ".env",
+    "graphs": {
+        "agent": "./app/agent/langgraph.ts"
+    }
+}

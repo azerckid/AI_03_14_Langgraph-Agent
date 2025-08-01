@@ -3,6 +3,6 @@
     "dockerfile_lines": [],
     "env": ".env",
     "graphs": {
-        "agent": "./app/agent/langgraph.ts"
+        "agent": "./app/agent/langgraph.ts:graph"
     }
 }

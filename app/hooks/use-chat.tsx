@@ -57,6 +57,17 @@ export function useChat() {
 
                         try {
                             const data = JSON.parse(dataStr);
+                            if (data.isUndo) {
+                                // Undo 로직: 
+                                // 1. 현재 입력한 '실행 취소' 메시지 + 낙관적 업데이트된 빈 응답 제거
+                                // 2. 그 직전의 대화 쌍(사용자 질문 + 이전 AI 응답) 제거
+                                setMessages((prev) => {
+                                    // 마지막 2개(현재 undo 명령) + 그 전 2개(되돌릴 대상) = 총 4개 제거
+                                    return prev.slice(0, -4);
+                                });
+                                break;
+                            }
+
                             if (data.content) {
                                 assistantMessage += data.content;
 
@@ -68,7 +79,11 @@ export function useChat() {
                                     };
                                     return updated;
                                 });
+
+                                // 만약 인터럽트 알림이라면 스트림 중단 (더 이상의 토큰은 없음)
+                                if (data.isInterrupt) break;
                             }
+
                         } catch (e) {
                             console.error("Error parsing SSE JSON", e);
                         }

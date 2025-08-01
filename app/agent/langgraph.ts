@@ -25,7 +25,7 @@ const tools = [getWeather];
 const toolNode = new ToolNode(tools);
 
 // 2. LLM Initialization with Tools
-const llm = new ChatOpenAI({
+export const llm = new ChatOpenAI({
     model: "gpt-4o-mini",
     temperature: 0,
 });
@@ -74,7 +74,10 @@ const workflow = new StateGraph(MessagesAnnotation)
 // SqliteSaver를 사용하여 대화의 상태를 SQLite 파일에 영구 저장합니다.
 const checkpointer = SqliteSaver.fromConnString("checkpoint.db");
 
-export const graph = workflow.compile({ checkpointer });
+export const graph = workflow.compile({
+    checkpointer,
+    interruptBefore: ["tools"] // 도구 실행 전에 일시 정지 (사용자 승인 대기)
+});
 
 
 
